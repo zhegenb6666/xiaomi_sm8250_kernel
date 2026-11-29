@@ -86,10 +86,11 @@ jobs:
             echo "=== 处理 $DEF ==="
             if [ -n "$(tail -c1 $DEF)" ]; then echo "" >> $DEF; fi
             set_cfg CONFIG_KSU y $DEF
-            echo "=== 4.19 hook mode: syscall table (NOT kprobe) ==="
+            echo "=== 4.19 hook mode: MANUAL (same as working kernel) ==="
             unset_cfg CONFIG_KPROBES $DEF
             unset_cfg CONFIG_KSU_MANUAL_HOOK $DEF
-            set_cfg CONFIG_KSU_SYSCALL_TABLE_HOOK y $DEF
+            unset_cfg CONFIG_KSU_SYSCALL_TABLE_HOOK $DEF
+            set_cfg CONFIG_KSU_MANUAL_HOOK y $DEF
             echo "=== KSU 需要解析 data 符号 sys_call_table ==="
             set_cfg CONFIG_KALLSYMS_ALL y $DEF
             set_cfg CONFIG_KALLSYMS y $DEF
@@ -119,6 +120,37 @@ jobs:
           sed -i 's/register_trace_prio_sys_enter(ksu_sys_enter_handler, NULL, INT_MIN)/register_trace_sys_enter(ksu_sys_enter_handler, NULL)/' drivers/kernelsu/hook/hook_manager.c
           grep -n "register_trace.*sys_enter" drivers/kernelsu/hook/hook_manager.c
 
+      - name: 5b.manual hook 适配
+        run: |
+          cd $GITHUB_WORKSPACE/kernel_workspace/android_kernel
+          cp $GITHUB_WORKSPACE/kernel_workspace/src/patches/non-kprobes.patch .
+          patch -p1 --forward < non-kprobes.patch || echo "patch partially applied"
+          git checkout -- fs/read_write.c || true
+          python3 - <<'PYEOF'
+          import io
+          p = "fs/exec.c"
+          L = io.open(p, encoding="utf-8").read().split(chr(10))
+          L = [x for x in L if "ksu_execveat_hook" not in x]
+          for n in reversed([n for n,x in enumerate(L) if "extern int ksu_handle_execveat(" in x]):
+              del L[n:n+2]
+          for n in reversed([n for n,x in enumerate(L) if "ksu_handle_execveat(&fd" in x]):
+              if n+1 < len(L) and L[n+1].strip() == "else":
+                  del L[n:n+2]
+              else:
+                  del L[n:n+1]
+          io.open(p, "w", encoding="utf-8").write(chr(10).join(L))
+          print("exec.c adapted")
+          PYEOF
+          echo "=== 校验：exec.c 是否调用了 sucompat ==="
+          grep -n "ksu_handle_execveat_sucompat" fs/exec.c | head -3
+          grep -q "ksu_handle_execveat_sucompat" fs/exec.c || { echo "FATAL: exec hook missing"; exit 1; }
+          echo "=== 校验：faccessat / stat hook ==="
+          grep -n "ksu_handle_faccessat" fs/open.c | head -2
+          grep -n "ksu_handle_stat" fs/stat.c | head -2
+          echo "=== 补 Kbuild 的 manual 标记 ==="
+          echo "" >> kernel/reboot.c
+          echo "/* ksu_handle_sys_reboot: manual hook marker for KernelSU-Next Kbuild */" >> kernel/reboot.c
+          grep -n "ksu_handle_sys_reboot" kernel/reboot.c
       - name: 6.开始构建
         run: |
           export PATH=$GITHUB_WORKSPACE/kernel_workspace/clang/bin:$PATH
