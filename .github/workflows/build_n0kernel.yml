@@ -126,30 +126,16 @@ jobs:
           cp $GITHUB_WORKSPACE/kernel_workspace/src/patches/non-kprobes.patch .
           patch -p1 --forward < non-kprobes.patch || echo "patch partially applied"
           git checkout -- fs/read_write.c || true
-          python3 - <<'PYEOF'
-          import io
-          p = "fs/exec.c"
-          L = io.open(p, encoding="utf-8").read().split(chr(10))
-          L = [x for x in L if "ksu_execveat_hook" not in x]
-          for n in reversed([n for n,x in enumerate(L) if "extern int ksu_handle_execveat(" in x]):
-              del L[n:n+2]
-          for n in reversed([n for n,x in enumerate(L) if "ksu_handle_execveat(&fd" in x]):
-              if n+1 < len(L) and L[n+1].strip() == "else":
-                  del L[n:n+2]
-              else:
-                  del L[n:n+1]
-          io.open(p, "w", encoding="utf-8").write(chr(10).join(L))
-          print("exec.c adapted")
-          PYEOF
-          echo "=== 校验：exec.c 是否调用了 sucompat ==="
-          grep -n "ksu_handle_execveat_sucompat" fs/exec.c | head -3
-          grep -q "ksu_handle_execveat_sucompat" fs/exec.c || { echo "FATAL: exec hook missing"; exit 1; }
-          echo "=== 校验：faccessat / stat hook ==="
+          echo 'aW1wb3J0IGlvCgpwID0gJ2ZzL2V4ZWMuYycKcyA9IGlvLm9wZW4ocCwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgpCgojIDEpIGV4dGVybiDlo7DmmI7vvJrnlKggaXNfaW5pdCAvIGVzY2FwZV90b19yb290X2Zvcl9pbml0IOabv+aNouS4jeWtmOWcqOeahCBrc3VfZXhlY3ZlYXRfaG9vawpvbGRfZGVjbCA9ICdleHRlcm4gYm9vbCBrc3VfZXhlY3ZlYXRfaG9vayBfX3JlYWRfbW9zdGx5OycKbmV3X2RlY2wgPSAoJ2V4dGVybiBpbnQgaXNfaW5pdChjb25zdCBzdHJ1Y3QgY3JlZCAqY3JlZCk7XG4nCiAgICAgICAgICAgICdleHRlcm4gdm9pZCBlc2NhcGVfdG9fcm9vdF9mb3JfaW5pdCh2b2lkKTsnKQppZiBvbGRfZGVjbCBpbiBzOgogICAgcyA9IHMucmVwbGFjZShvbGRfZGVjbCwgbmV3X2RlY2wsIDEpCmVsaWYgJ2lzX2luaXQoY29uc3Qgc3RydWN0IGNyZWQgKmNyZWQpJyBub3QgaW4gczoKICAgIHJhaXNlIFN5c3RlbUV4aXQoJ0ZBVEFMOiBleHRlcm4gYW5jaG9yIG5vdCBmb3VuZCcpCgojIDIpIOadoeS7tu+8muaUueaIkCBpbml0IOWIpOWumgpvbGRfaWYgPSAnaWYgKHVubGlrZWx5KGtzdV9leGVjdmVhdF9ob29rKSknCm5ld19pZiA9ICdpZiAoY3VycmVudC0+cGlkICE9IDEgJiYgaXNfaW5pdChjdXJyZW50X2NyZWQoKSkpJwppZiBvbGRfaWYgaW4gczoKICAgIHMgPSBzLnJlcGxhY2Uob2xkX2lmLCBuZXdfaWYsIDEpCmVsaWYgbmV3X2lmIG5vdCBpbiBzOgogICAgcmFpc2UgU3lzdGVtRXhpdCgnRkFUQUw6IGlmIGFuY2hvciBub3QgZm91bmQnKQoKIyAzKSDnnJ/liIbmlK/vvJrosIPnlKgga3N1ZCDlvJXlr7wKb2xkX2NhbGwgPSAna3N1X2hhbmRsZV9leGVjdmVhdCgmZmQsICZmaWxlbmFtZSwgJmFyZ3YsICZlbnZwLCAmZmxhZ3MpOycKbmV3X2NhbGwgPSAnZXNjYXBlX3RvX3Jvb3RfZm9yX2luaXQoKTsnCmlmIG9sZF9jYWxsIGluIHM6CiAgICBzID0gcy5yZXBsYWNlKG9sZF9jYWxsLCBuZXdfY2FsbCwgMSkKZWxpZiBuZXdfY2FsbCBub3QgaW4gczoKICAgIHJhaXNlIFN5c3RlbUV4aXQoJ0ZBVEFMOiBjYWxsIGFuY2hvciBub3QgZm91bmQnKQoKaW8ub3BlbihwLCAndycsIGVuY29kaW5nPSd1dGYtOCcpLndyaXRlKHMpCgojIOagoemqjApib2R5ID0gaW8ub3BlbihwLCBlbmNvZGluZz0ndXRmLTgnKS5yZWFkKCkKY2hlY2tzID0gWydpc19pbml0KGNvbnN0IHN0cnVjdCBjcmVkICpjcmVkKScsICdlc2NhcGVfdG9fcm9vdF9mb3JfaW5pdCgpJywKICAgICAgICAgICdrc3VfaGFuZGxlX2V4ZWN2ZWF0X3N1Y29tcGF0KCZmZCddCmZvciBjIGluIGNoZWNrczoKICAgIGlmIGMgbm90IGluIGJvZHk6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgnRkFUQUw6IHZlcmlmeSBmYWlsZWQ6ICcgKyBjKQpwcmludCgnZXhlYy5jIG1hbnVhbC1ob29rIGJvb3RzdHJhcCBpbmplY3RlZCBPSycpCg==' | base64 -d > /tmp/patch_exec.py
+          python3 /tmp/patch_exec.py
+          echo "=== fs/exec.c 引导注入结果 ==="
+          grep -n "escape_to_root_for_init\|is_init(current_cred" fs/exec.c | head -5
+          echo "=== faccessat / stat hook ==="
           grep -n "ksu_handle_faccessat" fs/open.c | head -2
           grep -n "ksu_handle_stat" fs/stat.c | head -2
-          echo "=== 补 Kbuild 的 manual 标记 ==="
+          echo "=== Kbuild manual 标记 ==="
           echo "" >> kernel/reboot.c
-          echo "/* ksu_handle_sys_reboot: manual hook marker for KernelSU-Next Kbuild */" >> kernel/reboot.c
+          echo "/* ksu_handle_sys_reboot: manual hook marker */" >> kernel/reboot.c
           grep -n "ksu_handle_sys_reboot" kernel/reboot.c
       - name: 6.开始构建
         run: |
