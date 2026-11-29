@@ -78,7 +78,6 @@ jobs:
             [ -f "$DEF" ] || continue
             echo "=== 处理 $DEF ==="
             if [ -n "$(tail -c1 $DEF)" ]; then echo "" >> $DEF; fi
-            set_cfg CONFIG_KPROBES y $DEF
             set_cfg CONFIG_KSU y $DEF
             echo "=== KVM disabled for bisect ==="
             echo "=== 确认 ==="
