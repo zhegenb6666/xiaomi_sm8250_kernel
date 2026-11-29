@@ -90,6 +90,9 @@ jobs:
             unset_cfg CONFIG_KPROBES $DEF
             unset_cfg CONFIG_KSU_MANUAL_HOOK $DEF
             set_cfg CONFIG_KSU_SYSCALL_TABLE_HOOK y $DEF
+            echo "=== KSU 需要解析 data 符号 sys_call_table ==="
+            set_cfg CONFIG_KALLSYMS_ALL y $DEF
+            set_cfg CONFIG_KALLSYMS y $DEF
             echo "=== KVM disabled for bisect ==="
             echo "=== 确认 ==="
             grep -nE "^CONFIG_(KSU|KPROBES|VIRTUALIZATION|KVM|VSOCKETS|VHOST_NET|VHOST_VSOCK|TUN|BRIDGE|ARM_GIC_V3)=" $DEF
