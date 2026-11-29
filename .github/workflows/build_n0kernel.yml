@@ -80,12 +80,7 @@ jobs:
             if [ -n "$(tail -c1 $DEF)" ]; then echo "" >> $DEF; fi
             set_cfg CONFIG_KPROBES y $DEF
             set_cfg CONFIG_KSU y $DEF
-            echo "=== 硬件虚拟化 KVM ==="
-            set_cfg CONFIG_VIRTUALIZATION y $DEF
-            set_cfg CONFIG_KVM y $DEF
-            set_cfg CONFIG_VSOCKETS y $DEF
-            set_cfg CONFIG_VHOST_NET y $DEF
-            set_cfg CONFIG_VHOST_VSOCK y $DEF
+            echo "=== KVM disabled for bisect ==="
             echo "=== 确认 ==="
             grep -nE "^CONFIG_(KSU|KPROBES|VIRTUALIZATION|KVM|VSOCKETS|VHOST_NET|VHOST_VSOCK|TUN|BRIDGE|ARM_GIC_V3)=" $DEF
           done
