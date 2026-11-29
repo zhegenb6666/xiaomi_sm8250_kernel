@@ -74,11 +74,22 @@ jobs:
             printf '%s=%s\n' "$k" "$v" >> "$f"
           }
 
+          unset_cfg() {
+            local k="$1"; local f="$2"
+            sed -i "/^${k}=/d" "$f"
+            sed -i "/^# ${k} is not set$/d" "$f"
+            printf '# %s is not set\n' "$k" "$f" >> "$f"
+          }
+
           for DEF in arch/arm64/configs/vendor/cmi_defconfig arch/arm64/configs/vendor/umi_defconfig; do
             [ -f "$DEF" ] || continue
             echo "=== 处理 $DEF ==="
             if [ -n "$(tail -c1 $DEF)" ]; then echo "" >> $DEF; fi
             set_cfg CONFIG_KSU y $DEF
+            echo "=== 4.19 hook mode: syscall table (NOT kprobe) ==="
+            unset_cfg CONFIG_KPROBES $DEF
+            unset_cfg CONFIG_KSU_MANUAL_HOOK $DEF
+            set_cfg CONFIG_KSU_SYSCALL_TABLE_HOOK y $DEF
             echo "=== KVM disabled for bisect ==="
             echo "=== 确认 ==="
             grep -nE "^CONFIG_(KSU|KPROBES|VIRTUALIZATION|KVM|VSOCKETS|VHOST_NET|VHOST_VSOCK|TUN|BRIDGE|ARM_GIC_V3)=" $DEF
